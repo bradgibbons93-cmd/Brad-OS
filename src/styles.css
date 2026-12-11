@@ -956,23 +956,42 @@ a.stat:hover b { color: var(--accent); }
 .mhq-pill.hot b { color: var(--danger); }
 .mhq-pill:hover { border-color: var(--line-2); }
 
-/* Talk to Brad — floating chat */
+/* Talk to Brad — floating chat. One spring value --p (0 closed → 1 open), set from JS, drives
+   the button, the panel and the scrim, so it can be grabbed and reversed at any moment. */
+.brad-root { --p: 0; }
 .brad-fab {
   position: fixed; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 45;
   display: inline-flex; align-items: center; gap: 8px; border: 0; cursor: pointer;
-  background: #7a5cff; color: #fff; font: 700 15px var(--serif);
+  background: #7a5cff; color: #fff; font: 700 15px var(--serif); letter-spacing: 0.005em;
   padding: 14px 20px; border-radius: 999px; box-shadow: 0 10px 30px -6px rgba(122, 92, 255, 0.7);
+  transform-origin: bottom right;
+  opacity: calc(1 - var(--p) * 1.4);
+  scale: calc(1 - var(--p) * 0.2);
+  transition: background 0.15s;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
+.brad-root.shown .brad-fab { pointer-events: none; }
 .brad-fab svg { width: 18px; height: 18px; }
 .brad-fab:hover { background: #8c72ff; }
+.brad-fab:active { transform: scale(0.96); transition: transform 100ms ease-out; }
+.brad-scrim { display: none; }
 .brad-panel {
   position: fixed; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 70;
   width: min(400px, calc(100vw - 24px)); height: min(600px, calc(100dvh - 110px));
   display: flex; flex-direction: column;
-  background: linear-gradient(160deg, #161a21, #14101f); border: 1px solid rgba(122, 92, 255, 0.45);
-  border-radius: 18px; box-shadow: var(--shadow-pop); animation: rise 0.2s var(--ease) both;
+  background: linear-gradient(160deg, rgba(22, 26, 33, 0.92), rgba(20, 16, 31, 0.94));
+  backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid rgba(122, 92, 255, 0.45); border-radius: 18px;
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  /* Grows out of the button it came from, and goes back the same way. */
+  transform-origin: bottom right;
+  translate: 0 calc((1 - var(--p)) * 40px);
+  scale: calc(0.9 + 0.1 * min(var(--p), 1));
+  opacity: clamp(0, calc(var(--p) * 1.5), 1);
 }
-.brad-panel-head { display: flex; align-items: center; gap: 6px; padding: 14px 12px 10px 18px; border-bottom: 1px solid #262c38; }
+.brad-grabber { display: none; }
+.brad-panel-head { display: flex; align-items: center; gap: 6px; padding: 14px 12px 10px 18px; border-bottom: 1px solid #262c38; position: relative; touch-action: none; cursor: grab; user-select: none; }
+.brad-panel-head:active { cursor: grabbing; }
 .brad-panel-head h3 { margin: 0; font: 700 19px var(--serif); }
 .brad-panel-head .kicker { color: #b7a6ff; margin: 0 0 2px; font-size: 11px; }
 .brad-msgs { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
@@ -1004,7 +1023,44 @@ a.stat:hover b { color: var(--accent); }
   .mhq-project-grid { grid-template-columns: 1fr; }
   .mhq-hero h1 { font-size: 42px; }
   .brad-fab { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); }
-  .brad-panel { right: 12px; left: 12px; width: auto; bottom: calc(12px + env(safe-area-inset-bottom)); height: min(620px, calc(100dvh - 90px)); }
+  .brad-panel {
+    right: 8px; left: 8px; width: auto; bottom: calc(8px + env(safe-area-inset-bottom)); height: min(640px, calc(100dvh - 70px));
+    border-radius: 26px;
+    /* A sheet: up from the bottom edge and back down it, following the finger. */
+    translate: 0 calc((1 - var(--p)) * (100% + 24px));
+    scale: none; opacity: 1;
+  }
+  .brad-grabber { display: block; position: absolute; top: 6px; left: 50%; width: 38px; height: 5px; margin-left: -19px; border-radius: 3px; background: rgba(255, 255, 255, 0.25); }
+  .brad-scrim { display: block; position: fixed; inset: 0; z-index: 65; background: #000; opacity: calc(min(var(--p), 1) * 0.5); }
 }
 :root[data-theme='light'] .mhq-card, :root[data-theme='light'] .mhq-pill { background: var(--surface); border-color: var(--line); }
 :root[data-theme='light'] .mhq-card p { color: var(--text-2); }
+
+/* Press feedback on pointer-down, everywhere it matters. */
+.btn:active, .site-nav-cta:active, .mhq-pill:active, .brad-suggest button:active { transform: scale(0.97); transition: transform 100ms ease-out; }
+.mhq-card.project { transition: border-color 0.2s, translate 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.mhq-card.project:hover { border-color: #323a48; translate: 0 -2px; }
+.mhq-card.project:active { translate: 0 0; }
+/* Header is a translucent material with a soft scroll edge instead of a hard line. */
+.site-head { background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(20px) saturate(160%); border-bottom-color: transparent; }
+.site-head::after {
+  content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 18px; pointer-events: none;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 55%, transparent), transparent);
+  opacity: 0; transition: opacity 0.2s;
+}
+.site-head.scrolled::after { opacity: 1; }
+.site-head.scrolled { border-bottom-color: var(--line); }
+.mhq-hero h1 { font-optical-sizing: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .brad-panel { translate: none !important; scale: none !important; opacity: var(--p); }
+  .brad-fab { scale: none; }
+  .mhq-card.project:hover { translate: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .site-head { background: var(--bg); backdrop-filter: none; }
+  .brad-panel { background: #161a21; backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  .brad-panel, .mhq-card { border-color: var(--text-2); }
+}
