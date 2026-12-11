@@ -215,6 +215,7 @@ export const api = {
 
   search: (q: string, f: { types?: string; workspace?: string; limit?: number } = {}) => request<SearchHit[]>('GET', `/search${qs({ q, ...f })}`),
   today: () => request<TodayData>('GET', '/today'),
+  chat: (messages: ChatTurn[]) => request<{ reply: string; mode: 'ai' | 'inbox' }>('POST', '/chat', { messages }),
   importFiles: (b: { workspaceId: string; folderId?: string | null; files: { name: string; content: string }[] }) =>
     request<{ created: { id: string; title: string }[] }>('POST', '/import', b),
   money: () => request<Sub[]>('GET', '/money'),
@@ -261,5 +262,6 @@ export interface GraphEdge { source: string; target: string; type: 'link' | 'pro
 
 export interface Sub { id: string; name: string; grp: string; plan: string; amount: number | null; cycle: string; renews: string | null; status: string; suggest: string; decision: string; note: string; manage: string; via: string; evidence: string | null }
 export interface Waiting { id: string; category: string; from_name: string; subject: string; why: string; next: string; url: string | null; date: string | null; source: string; status: string }
+export type ChatTurn = { role: 'user' | 'assistant'; content: string };
 export const parseLinks = (s: string | undefined | null): { label: string; url: string }[] => { try { const v = JSON.parse(s || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
 export const parseList = (s: string | undefined | null): string[] => { try { const v = JSON.parse(s || '[]'); return Array.isArray(v) ? v.map(String) : []; } catch { return []; } };

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, ArrowUpRight, Star } from 'lucide-react';
-import { api, type NoteSummary } from '../api';
+import { api, parseLinks, type NoteSummary, type Project } from '../api';
+import type { HqConfig } from '../lib/hq';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMe, useRefresh } from '../hooks';
 import { greeting, longDate, timeAgo } from '../lib/format';
@@ -30,19 +31,19 @@ export function Today() {
 
   return (
     <div className="page">
-      <div className="today-hero">
-        <div>
-          <div className="eyebrow">{family ? 'Gibbons Crew · Family space' : 'Cel-X Group · Brad HQ'}</div>
-          <h1 className="display" style={{ marginTop: 12 }}>
-            {greeting().replace('Good ', '').replace(/^\w/, (c) => c.toUpperCase())}, <em>Brad.</em>
-          </h1>
-          <p className="sub">{longDate()} · Everything, one place.</p>
-        </div>
-        <div className="stats">
-          <Link to="/inbox" className="stat"><b className={c.inbox ? 'hot' : ''}>{c.inbox}</b><span>Inbox</span></Link>
-          <Link to="/tasks" className="stat"><b>{c.open_tasks}</b><span>Open tasks</span></Link>
-          {c.overdue > 0 && <Link to="/tasks" className="stat"><b style={{ color: 'var(--danger)' }}>{c.overdue}</b><span>Overdue</span></Link>}
-          <Link to="/projects" className="stat"><b>{c.projects}</b><span>Projects</span></Link>
+      <ProjectsBoard family={family} logos={hq?.projects} />
+
+      <div className="mhq-hero">
+        <div className="kicker">{family ? 'Gibbons Crew · Family space' : 'Cel-X Group · Brad HQ'}</div>
+        <h1>
+          {greeting().replace('Good ', '').replace(/^\w/, (c) => c.toUpperCase())}, <em>Brad.</em>
+        </h1>
+        <p className="date-line">{longDate()} · Everything, one place.</p>
+        <div className="mhq-pills">
+          <Link to="/inbox" className="mhq-pill"><b>{c.inbox}</b> in inbox</Link>
+          <Link to="/tasks" className="mhq-pill"><b>{c.open_tasks}</b> open tasks</Link>
+          {c.overdue > 0 && <Link to="/tasks" className="mhq-pill hot"><b>{c.overdue}</b> overdue</Link>}
+          <a href="#projects" className="mhq-pill"><b>{c.projects}</b> projects</a>
         </div>
       </div>
 
@@ -73,29 +74,6 @@ export function Today() {
             </div>
           </section>
 
-          <section className="card">
-            <div className="card-head">
-              <h2 className="h2">Active projects</h2>
-              <span className="spacer" />
-              <Link to="/projects" className="btn ghost sm">All projects <ArrowRight /></Link>
-            </div>
-            <div className="card-body" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10, padding: '4px 16px 16px' }}>
-              {data.activeProjects.length ? data.activeProjects.map((p) => {
-                const total = p.open_tasks + p.done_tasks;
-                const logo = hq?.projects[(projectHq(p.title) ?? '').split('/').pop() ?? '']?.logoPreview;
-                return (
-                  <Link key={p.id} to={projectHref(p.title, p.id)} className="project-tile glass-panel">
-                    {logo && <div className="project-logo-preview"><img src={logo} alt={`${p.title} logo`} /></div>}
-                    <div className="row small muted" style={{ gap: 6 }}><WsDot color={p.workspace_color} /> <span className="truncate">{p.workspace_name}</span></div>
-                    <div style={{ fontFamily: 'var(--serif)', fontSize: 16, fontWeight: 500, lineHeight: 1.3 }}>{p.title}</div>
-                    {p.next_action && <div className="small dim truncate">→ {p.next_action}</div>}
-                    <div className="progress"><i style={{ width: `${total ? (p.done_tasks / total) * 100 : 0}%` }} /></div>
-                    <div className="mono muted" style={{ fontSize: 11 }}>{p.open_tasks} open · {p.note_count} notes</div>
-                  </Link>
-                );
-              }) : <div className="card-empty" style={{ padding: 0 }}>No active projects. <Link to="/projects?new=1" style={{ color: 'var(--accent)' }}>Start one</Link>.</div>}
-            </div>
-          </section>
 
           <section className="card">
             <div className="card-head">
@@ -330,5 +308,64 @@ function FocusTimer() {
         <button className="btn sm" onClick={() => (setOn(false), setLeft(1500))}>Reset</button>
       </div>
     </section>
+  );
+}
+
+const STATUS_ORDER: Record<string, number> = { active: 0, planning: 1, paused: 2, done: 3 };
+
+/** Projects first — same layout as Brad Master HQ: tag, title, one line, next move, links. */
+function ProjectsBoard({ family, logos }: { family: boolean; logos?: HqConfig['projects'] }) {
+  const { data: all = [], isLoading } = useQuery({ queryKey: ['projects', 'board'], queryFn: () => api.projects() });
+  const live = all
+    .filter((p) => p.status === 'active' || p.status === 'planning')
+    .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || b.updated_at.localeCompare(a.updated_at));
+
+  useEffect(() => {
+    if (window.location.hash === '#projects') document.getElementById('projects')?.scrollIntoView({ block: 'start' });
+  }, [isLoading]);
+
+  return (
+    <section id="projects" className="mhq-projects" aria-labelledby="projects-title">
+      <div className="row" style={{ alignItems: 'baseline' }}>
+        <h1 id="projects-title">{family ? 'Family projects' : 'Projects'}</h1>
+        <span className="spacer" />
+        <Link to="/projects?new=1" className="btn ghost sm">+ New</Link>
+      </div>
+      {isLoading ? <div className="muted">Loading…</div> : live.length === 0 ? (
+        <div className="mhq-card"><p>No active projects yet. <Link to="/projects?new=1">Start one</Link>.</p></div>
+      ) : (
+        <div className="mhq-project-grid">
+          {live.map((p) => <ProjectCard key={p.id} p={p} logo={logos?.[(projectHq(p.title) ?? '').split('/').pop() ?? '']?.logoPreview} />)}
+        </div>
+      )}
+      <Link to="/projects" className="mhq-all">All projects, paused and done <ArrowRight size={14} /></Link>
+    </section>
+  );
+}
+
+function ProjectCard({ p, logo }: { p: Project; logo?: string }) {
+  const hqPath = projectHq(p.title);
+  const links = parseLinks(p.links).slice(0, 4);
+  const total = p.open_tasks + p.done_tasks;
+  return (
+    <article className="mhq-card project">
+      <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
+        <span className={`mhq-tag ${p.status === 'active' ? 'yellow' : 'cyan'}`}>{p.status_label || p.status}</span>
+        <span className="spacer" />
+        {logo && <img className="mhq-logo" src={logo} alt="" />}
+      </div>
+      <h3><Link to={hqPath ?? `/projects/${p.id}`}>{p.title}</Link></h3>
+      {p.summary && <p>{p.summary}</p>}
+      {p.next_action && <p className="next"><b>Next move:</b> {p.next_action}</p>}
+      <div className="progress" style={{ margin: '10px 0 6px' }}><i style={{ width: `${total ? (p.done_tasks / total) * 100 : 0}%` }} /></div>
+      <p className="note">
+        <Link to={`/projects/${p.id}`}>{p.open_tasks} open task{p.open_tasks === 1 ? '' : 's'}</Link> · {p.note_count} notes · <span className="muted">{p.workspace_name}</span>
+      </p>
+      <div className="links">
+        {hqPath && <Link to={hqPath}>{p.title.split(' ')[0]} HQ ↗</Link>}
+        <Link to={`/projects/${p.id}`}>Tasks &amp; notes</Link>
+        {links.map((l) => <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a>)}
+      </div>
+    </article>
   );
 }

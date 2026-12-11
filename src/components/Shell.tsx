@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Briefcase, CheckSquare, Network, Wallet, FolderKanban, Home, Inbox, Library, Lock, LogOut, Menu, Moon, Plus, Search, Settings, Sun, Unlock, Users,
@@ -7,11 +7,12 @@ import {
 import { api } from '../api';
 import { resetSpaceData, useInboxCount, useMe, useWorkspaces } from '../hooks';
 import { isTyping } from '../lib/format';
-import { Kbd, WsDot, useUI } from './ui';
+import { WsDot, useUI } from './ui';
 import { CommandPalette } from './CommandPalette';
 import { CaptureDialog } from './CaptureDialog';
 import { LensDialog } from './LensDialog';
 import { ShortcutsHelp } from './ShortcutsHelp';
+import { TalkToBrad } from './TalkToBrad';
 
 export function Shell({ children }: { children: ReactNode }) {
   const ui = useUI();
@@ -23,6 +24,11 @@ export function Shell({ children }: { children: ReactNode }) {
   const { data: inboxCount = 0 } = useInboxCount();
   const [railOpen, setRailOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const goProjects = () => {
+    if (loc.pathname !== '/') nav('/#projects');
+    else document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
   const [theme, setTheme] = useState(() => {
     try {
       return localStorage.getItem('bos:theme') ?? 'dark';
@@ -194,31 +200,38 @@ export function Shell({ children }: { children: ReactNode }) {
             </button>
           </div>
         )}
-        <header className={`topbar ${scrolled ? 'scrolled' : ''}`}>
-          <button className="btn ghost icon show-mobile" onClick={() => setRailOpen(true)} aria-label="Open menu">
-            <Menu />
-          </button>
-          <button className="search-trigger" onClick={() => ui.palette.set(true)}>
-            <Search /> <span>Search or jump to…</span> <Kbd>⌘K</Kbd>
-          </button>
-          <span className="spacer" />
-          <button className="btn hide-mobile" onClick={() => nav('/knowledge/new')}>
-            <Plus /> Note
-          </button>
-          <button className="btn primary" onClick={() => ui.capture.set(true)}>
-            <Plus /> <span className="hide-mobile">Capture</span> <Kbd>C</Kbd>
-          </button>
+        <header className={`site-head ${scrolled ? 'scrolled' : ''}`}>
+          <div className="site-row">
+            <button className="btn ghost icon" onClick={() => setRailOpen(true)} aria-label="Open menu">
+              <Menu />
+            </button>
+            <Link to="/" className="site-brand" aria-label="BRAD HQ home">
+              BRAD HQ <span>— {family ? 'GIBBONS CREW' : 'CEL-X GROUP'}</span>
+            </Link>
+            <span className="spacer" />
+            <button className="btn ghost icon" onClick={() => ui.palette.set(true)} aria-label="Search">
+              <Search />
+            </button>
+            <button className="btn primary sm" onClick={() => ui.capture.set(true)}>
+              <Plus /> <span className="hide-mobile">Capture</span>
+            </button>
+          </div>
+          <nav className="site-nav" aria-label="Main">
+            <a href="/#projects" onClick={(e) => { e.preventDefault(); goProjects(); }} className={loc.pathname === '/' ? 'on' : ''}>Projects</a>
+            <NavLink to="/" end>Today</NavLink>
+            <NavLink to="/inbox">Inbox{inboxCount ? <b>{inboxCount}</b> : null}</NavLink>
+            <NavLink to="/tasks">Tasks</NavLink>
+            <NavLink to="/money">Money</NavLink>
+            <NavLink to="/knowledge">Notes</NavLink>
+            <NavLink to="/hq">Project HQs</NavLink>
+            <NavLink to="/graph">Graph</NavLink>
+            <button type="button" className="site-nav-cta" onClick={() => setChatOpen(true)}>Talk to Brad</button>
+          </nav>
         </header>
         {children}
       </div>
 
-      <nav className="mobile-bar" aria-label="Quick navigation">
-        <NavLink to="/" end className={({ isActive }) => (isActive ? 'active' : '')}><Home /> Today</NavLink>
-        <NavLink to="/inbox" className={({ isActive }) => (isActive ? 'active' : '')}><Inbox /> Inbox</NavLink>
-        <button className="cap" onClick={() => ui.capture.set(true)} aria-label="Capture"><span className="ring"><Plus /></span></button>
-        <NavLink to="/knowledge" className={({ isActive }) => (isActive ? 'active' : '')}><Library /> Notes</NavLink>
-        <NavLink to="/projects" className={({ isActive }) => (isActive ? 'active' : '')}><FolderKanban /> Projects</NavLink>
-      </nav>
+      <TalkToBrad open={chatOpen} onOpenChange={setChatOpen} />
 
       <CommandPalette />
       <CaptureDialog />

@@ -19,6 +19,7 @@ import { mountMcp } from './mcp.ts';
 import { mountIngest } from './ingest.ts';
 import * as money from './repo/money.ts';
 import { HqFiles } from './hq-files.ts';
+import { chat } from './chat.ts';
 import type { HqConfig } from '../src/lib/hq.ts';
 
 type Env = { Variables: { scope: Scope; sessionId: string; lensUntil: string | null } };
@@ -347,6 +348,20 @@ export function createApp(opts: AppOptions) {
     );
   });
   app.get('/api/today', (c) => c.json(today(db, c.var.scope)));
+
+  // ── Talk to Brad (floating chat) ──────────────────────────────
+  app.post('/api/chat', async (c) => {
+    const { messages } = z
+      .object({ messages: z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().min(1).max(8000) })).min(1).max(30) })
+      .parse(await c.req.json());
+    if (messages[messages.length - 1].role !== 'user') return c.json({ error: 'Last message must be yours' }, 400);
+    try {
+      return c.json(await chat(db, c.var.scope, messages));
+    } catch (e) {
+      console.error('chat failed', e);
+      return c.json({ error: 'Brad couldn’t answer just now. Try again in a minute.' }, 502);
+    }
+  });
 
   // ── Import / export ───────────────────────────────────────────
   app.post('/api/import', async (c) => {
