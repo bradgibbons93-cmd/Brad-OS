@@ -37,8 +37,10 @@ npm run build && npm run e2e   # drives the real UI in Chromium (needs Playwrigh
 | `SESSION_SECRET` | yes (prod) | Signs session cookies (32+ random bytes) |
 | `DATA_DIR` | no | Where `brad-os.db` lives. On Railway, mount a volume at `/data` and set `DATA_DIR=/data` |
 | `SEED_SAMPLE` | no | `false` to skip the made-up sample records on first run |
+| `ANTHROPIC_API_KEY` | no | Turns on replies in the floating **Talk to Brad** chat (Claude API, pay per use). Without it, chat messages are saved to the Inbox |
+| `BRAD_CHAT_MODEL` | no | Model for Talk to Brad. Default `claude-opus-5-5` |
 
-No API keys, no paid services. Secrets live only in environment variables.
+No API keys needed to run. The only optional paid service is the Claude API behind Talk to Brad. Secrets live only in environment variables.
 
 ## Architecture
 

@@ -360,3 +360,23 @@ describe('capture parsing', () => {
 });
 
 export type { DB };
+
+describe('talk to brad chat', () => {
+  it('needs a session, and without an API key saves the message to the Inbox', async () => {
+    const prev = process.env.ANTHROPIC_API_KEY;
+    delete process.env.ANTHROPIC_API_KEY;
+    try {
+      const { call, login } = setup();
+      expect((await call('POST', '/api/chat', { messages: [{ role: 'user', content: 'hi' }] })).status).toBe(401);
+      await login();
+      const r = await call('POST', '/api/chat', { messages: [{ role: 'user', content: 'Where is Runnit at?' }] });
+      expect(r.status).toBe(200);
+      expect(r.data.mode).toBe('inbox');
+      const inbox = await call('GET', '/api/inbox');
+      expect(inbox.data.some((c: { body: string }) => c.body.includes('Where is Runnit at?'))).toBe(true);
+      expect((await call('POST', '/api/chat', { messages: [{ role: 'assistant', content: 'x' }] })).status).toBe(400);
+    } finally {
+      if (prev !== undefined) process.env.ANTHROPIC_API_KEY = prev;
+    }
+  });
+});
